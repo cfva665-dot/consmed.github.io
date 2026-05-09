@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0F6E56">
+<meta name="description" content="App de captura de datos médicos offline con sincronización a Google Sheets">
+<title>Captura Médica</title>
+<link rel="manifest" id="manifest-placeholder">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --teal:#0F6E56;--teal-light:#E1F5EE;--teal-dark:#085041;
+    --blue:#185FA5;--blue-light:#E6F1FB;
+    --amber-light:#FAEEDA;--amber-dark:#633806;
+    --red-light:#FCEBEB;--red-dark:#A32D2D;
+    --gray-bg:#F5F5F3;--card:#fff;--border:#e0e0da;
+    --text:#1a1a18;--text2:#6b6b66;--text3:#9b9b96;
+    --radius:10px;--radius-lg:14px;
+  }
+  @media(prefers-color-scheme:dark){
+    :root{
+      --gray-bg:#1a1a18;--card:#242422;--border:#3a3a36;
+      --text:#f0f0ec;--text2:#a0a09a;--text3:#6b6b66;
+      --teal-light:#04342C;--blue-light:#042C53;
+      --amber-light:#412402;--amber-dark:#FAC775;
+      --red-light:#501313;--red-dark:#F7C1C1;
+    }
+  }
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--gray-bg);color:var(--text);min-height:100vh;padding-bottom:2rem}
+  .app{max-width:600px;margin:0 auto;padding:1rem}
+
+  /* Header */
+  .header{background:var(--teal);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;gap:12px;color:#fff}
+  .logo{width:42px;height:42px;background:rgba(255,255,255,.15);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+  .header h1{font-size:17px;font-weight:600}
+  .header p{font-size:12px;opacity:.8;margin-top:2px}
+
+  /* Status */
+  .status-bar{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap}
+  .badge{font-size:11px;padding:5px 10px;border-radius:20px;font-weight:500;display:inline-flex;align-items:center;gap:5px;border:1px solid transparent}
+  .badge-offline{background:var(--amber-light);color:var(--amber-dark);border-color:rgba(0,0,0,.05)}
+  .badge-online{background:var(--teal-light);color:var(--teal-dark);border-color:rgba(0,0,0,.05)}
+  .badge-gray{background:var(--card);color:var(--text2);border-color:var(--border)}
+
+  /* Tabs */
+  .tabs{display:flex;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:4px;gap:4px;margin-bottom:1rem}
+  .tab{flex:1;padding:8px 4px;font-size:13px;border:none;background:transparent;border-radius:7px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center;gap:5px;font-weight:500;transition:all .15s}
+  .tab.active{background:var(--teal);color:#fff}
+  .tab:not(.active):hover{background:var(--gray-bg)}
+
+  /* Cards */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;margin-bottom:1rem}
+  .section-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.875rem;display:flex;align-items:center;gap:6px}
+  .section-title i{font-size:14px;color:var(--teal)}
+
+  /* Grid */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media(max-width:480px){.grid2,.grid3{grid-template-columns:1fr 1fr}.grid3 .field:last-child{grid-column:1/-1}}
+
+  /* Fields */
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:12px;font-weight:500;color:var(--text2)}
+  .field input,.field select,.field textarea{
+    font-family:inherit;font-size:14px;padding:9px 11px;
+    border:1px solid var(--border);border-radius:var(--radius);
+    background:var(--card);color:var(--text);width:100%;
+    transition:border-color .15s,box-shadow .15s;
+    -webkit-appearance:none;appearance:none
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{
+    outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,110,86,.12)
+  }
+  .field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b6b66' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:32px}
+
+  /* GPS Box */
+  .gps-box{background:var(--gray-bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;display:flex;align-items:center;gap:10px}
+  .gps-coords{flex:1;color:var(--text2);font-family:monospace;font-size:12px;line-height:1.4}
+  .gps-icon{font-size:20px;color:var(--teal);flex-shrink:0}
+
+  /* Buttons */
+  .btn{padding:10px 16px;border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--text);font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:all .15s;-webkit-tap-highlight-color:transparent}
+  .btn:hover{background:var(--gray-bg)}
+  .btn:active{transform:scale(.98)}
+  .btn-primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .btn-primary:hover{background:var(--teal-dark);border-color:var(--teal-dark)}
+  .btn-sync{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .btn-sync:hover{background:#0C447C;border-color:#0C447C}
+  .btn-danger{background:var(--red-light);color:var(--red-dark);border-color:transparent}
+  .btn-danger:hover{opacity:.85}
+  .btn-full{width:100%}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .actions{display:flex;gap:8px;margin-top:.25rem}
+
+  /* Records */
+  .record{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;background:var(--card)}
+  .record-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .avatar{width:36px;height:36px;border-radius:50%;background:var(--teal-light);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--teal-dark);flex-shrink:0;text-transform:uppercase}
+  .record-name{font-size:14px;font-weight:600;color:var(--text)}
+  .record-meta{font-size:12px;color:var(--text2);margin-top:1px}
+  .status-pill{margin-left:auto;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:500;flex-shrink:0}
+  .pill-synced{background:var(--teal-light);color:var(--teal-dark)}
+  .pill-pending{background:var(--amber-light);color:var(--amber-dark)}
+  .record-tags{display:flex;flex-wrap:wrap;gap:5px}
+  .tag{font-size:11px;padding:3px 9px;border-radius:20px;background:var(--gray-bg);color:var(--text2);border:1px solid var(--border);display:inline-flex;align-items:center;gap:4px}
+  .tag i{font-size:11px}
+
+  /* List toolbar */
+  .list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:.75rem;flex-wrap:wrap}
+  .list-toolbar span{font-size:13px;color:var(--text2)}
+
+  /* Empty */
+  .empty{text-align:center;padding:3rem 1rem;color:var(--text3)}
+  .empty i{font-size:40px;display:block;margin-bottom:.75rem;color:var(--border)}
+
+  /* Config */
+  .info-box{background:var(--blue-light);border-radius:var(--radius);padding:12px 14px;margin-bottom:1rem}
+  .info-box p{font-size:13px;color:#0C447C;line-height:1.6}
+  @media(prefers-color-scheme:dark){.info-box p{color:#85B7EB}}
+  ol.steps{font-size:13px;color:var(--text2);line-height:2.2;padding-left:1.25rem}
+  ol.steps li{padding-left:4px}
+
+  /* Toast */
+  .toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%) translateY(10px);background:#1a1a18;color:#f0f0ec;padding:11px 20px;border-radius:20px;font-size:13px;font-weight:500;opacity:0;transition:opacity .25s,transform .25s;z-index:999;pointer-events:none;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.25)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* Modal */
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:1rem}
+  .modal-bg.open{display:flex}
+  .modal{background:var(--card);border-radius:var(--radius-lg);padding:1.5rem;width:100%;max-width:380px;border:1px solid var(--border)}
+  .modal h3{font-size:16px;font-weight:600;margin-bottom:.5rem}
+  .modal p{font-size:13px;color:var(--text2);margin-bottom:1.25rem;line-height:1.7}
+  .modal-actions{display:flex;gap:8px}
+
+  /* Install banner */
+  #install-banner{display:none;background:var(--teal);color:#fff;border-radius:var(--radius);padding:12px 14px;margin-bottom:1rem;align-items:center;gap:10px;font-size:13px}
+  #install-banner.show{display:flex}
+  #install-banner span{flex:1}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div id="install-banner">
+    <i class="ti ti-download" style="font-size:20px;flex-shrink:0"></i>
+    <span>Instala esta app en tu dispositivo para usarla offline</span>
+    <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.3);padding:7px 14px;font-size:12px" onclick="installApp()">Instalar</button>
+  </div>
+
+  <div class="header">
+    <div class="logo"><i class="ti ti-heart-rate-monitor"></i></div>
+    <div>
+      <h1>Captura Médica</h1>
+      <p>Registro offline · Sincronización Google Sheets</p>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <span class="badge badge-offline" id="net-badge"><i class="ti ti-wifi-off"></i> <span id="net-label">Sin conexión</span></span>
+    <span class="badge badge-gray"><i class="ti ti-database"></i> <span id="rec-count">0</span> registros</span>
+    <span class="badge badge-gray"><i class="ti ti-clock-hour-4"></i> <span id="pending-count">0</span> pendientes</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('form',this)"><i class="ti ti-plus"></i> Nuevo</button>
+    <button class="tab" onclick="switchTab('list',this)"><i class="ti ti-list"></i> Registros</button>
+    <button class="tab" onclick="switchTab('config',this)"><i class="ti ti-settings"></i> Config</button>
+  </div>
+
+  <!-- TAB: FORM -->
+  <div id="tab-form">
+    <div class="card">
+      <div class="section-title"><i class="ti ti-user"></i> Datos personales</div>
+      <div class="grid2" style="margin-bottom:12px">
+        <div class="field"><label>Nombres *</label><input type="text" id="nombres" placeholder="Ej. María Guadalupe" autocomplete="given-name"></div>
+        <div class="field"><label>Apellidos *</label><input type="text" id="apellidos" placeholder="Ej. López Hernández" autocomplete="family-name"></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>Fecha nacimiento *</label><input type="date" id="fechaNac"></div>
+        <div class="field"><label>Sexo *</label>
+          <select id="sexo">
+            <option value="">Seleccionar</option>
+            <option>Femenino</option>
+            <option>Masculino</option>
+            <option>Otro</option>
+          </select>
+        </div>
+        <div class="field"><label>Peso (kg) *</label><input type="number" id="peso" placeholder="0.0" step="0.1" min="0" max="300"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><i class="ti ti-stethoscope"></i> Información clínica</div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Diagnóstico *</label>
+        <input type="text" id="diagnostico" placeholder="Ej. Diabetes mellitus tipo 2">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Tratamiento *</label>
+        <input type="text" id="tratamiento" placeholder="Ej. Metformina 500mg cada 12 horas">
+      </div>
+      <div class="field">
+        <label>Unidad médica *</label>
+        <input type="text" id="unidad" placeholder="Ej. Centro de Salud Urbano #3">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><i class="ti ti-calendar"></i> Fechas de consulta</div>
+      <div class="grid2">
+        <div class="field"><label>Fecha de consulta *</label><input type="date" id="fechaConsulta"></div>
+        <div class="field"><label>Próxima consulta</label><input type="date" id="fechaProxima"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><i class="ti ti-map-pin"></i> Ubicación GPS</div>
+      <div class="gps-box">
+        <i class="ti ti-location gps-icon"></i>
+        <span class="gps-coords" id="gps-text">Sin ubicación capturada</span>
+        <button class="btn" onclick="captureGPS()" id="gps-btn" style="font-size:12px;padding:7px 12px;flex-shrink:0">
+          <i class="ti ti-current-location"></i> Capturar
+        </button>
+      </div>
+      <input type="hidden" id="gps-lat">
+      <input type="hidden" id="gps-lng">
+      <input type="hidden" id="gps-acc">
+    </div>
+
+    <div class="actions">
+      <button class="btn" onclick="clearForm()" style="flex:1"><i class="ti ti-eraser"></i> Limpiar</button>
+      <button class="btn btn-primary" onclick="saveRecord()" style="flex:2"><i class="ti ti-device-floppy"></i> Guardar offline</button>
+    </div>
+  </div>
+
+  <!-- TAB: LIST -->
+  <div id="tab-list" style="display:none">
+    <div class="list-toolbar">
+      <span id="list-summary">0 registros</span>
+      <button class="btn btn-sync" onclick="syncAll()" id="sync-btn">
+        <i class="ti ti-cloud-upload"></i> Sincronizar todo
+      </button>
+    </div>
+    <div id="records-container">
+      <div class="empty"><i class="ti ti-inbox"></i>No hay registros aún</div>
+    </div>
+  </div>
+
+  <!-- TAB: CONFIG -->
+  <div id="tab-config" style="display:none">
+    <div class="card">
+      <div class="section-title"><i class="ti ti-brand-google"></i> Conexión a Google Sheets</div>
+      <div class="info-box" style="margin-bottom:1rem">
+        <p>Necesitas un Google Apps Script como intermediario. Sigue los pasos de abajo para obtener tu URL de sincronización.</p>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>URL del Web App (Apps Script)</label>
+        <input type="url" id="sheet-url" placeholder="https://script.google.com/macros/s/..." style="font-size:12px">
+      </div>
+      <button class="btn btn-primary btn-full" onclick="saveConfig()">
+        <i class="ti ti-check"></i> Guardar configuración
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><i class="ti ti-list-numbers"></i> Pasos para configurar</div>
+      <ol class="steps">
+        <li>Abre <strong>Google Sheets</strong> y crea una hoja nueva</li>
+        <li>Ve al menú: <strong>Extensiones → Apps Script</strong></li>
+        <li>Borra el código existente y pega el script proporcionado</li>
+        <li>Haz clic en <strong>Implementar → Nueva implementación</strong></li>
+        <li>Tipo: <em>Aplicación web</em> · Acceso: <em>Cualquier persona</em></li>
+        <li>Copia la URL generada y pégala en el campo de arriba</li>
+      </ol>
+      <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)">
+        <p style="font-size:12px;color:var(--text2);margin-bottom:.75rem">¿No tienes el código del script? Ábrelo en Claude:</p>
+        <a href="https://claude.ai" target="_blank" class="btn btn-full" style="text-decoration:none">
+          <i class="ti ti-external-link"></i> Obtener código Apps Script en Claude
+        </a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><i class="ti ti-file-export"></i> Exportar datos locales</div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.6">Descarga todos los registros como archivo CSV para abrirlo directamente en Excel.</p>
+      <button class="btn btn-full" onclick="exportCSV()" style="margin-bottom:8px">
+        <i class="ti ti-table-export"></i> Descargar como CSV
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="section-title" style="color:var(--red-dark)"><i class="ti ti-trash" style="color:var(--red-dark)"></i> Zona de peligro</div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.6">Elimina todos los registros guardados en este dispositivo. Esta acción <strong>no afecta</strong> los datos ya sincronizados en Google Sheets.</p>
+      <button class="btn btn-danger btn-full" onclick="clearAll()">
+        <i class="ti ti-trash"></i> Borrar todos los registros locales
+      </button>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-bg" id="modal-sync">
+  <div class="modal">
+    <h3 id="modal-title">Sincronizando...</h3>
+    <p id="modal-msg">Enviando registros a Google Sheets. Por favor espera.</p>
+    <div class="modal-actions">
+      <button class="btn btn-full" onclick="closeModal()"><i class="ti ti-check"></i> Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Estado global ──────────────────────────────────────────────
+let records = JSON.parse(localStorage.getItem('medRecords') || '[]');
+let config  = JSON.parse(localStorage.getItem('medConfig')  || '{}');
+let deferredInstall = null;
+
+// ── Inicialización ─────────────────────────────────────────────
+function init() {
+  setTodayDates();
+  updateCounts();
+  renderRecords();
+  if (config.sheetUrl) document.getElementById('sheet-url').value = config.sheetUrl;
+  checkNetwork();
+  window.addEventListener('online',  checkNetwork);
+  window.addEventListener('offline', checkNetwork);
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstall = e;
+    document.getElementById('install-banner').classList.add('show');
+  });
+}
+
+function setTodayDates() {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('fechaConsulta').value = today;
+}
+
+// ── Red ────────────────────────────────────────────────────────
+function checkNetwork() {
+  const online = navigator.onLine;
+  const badge  = document.getElementById('net-badge');
+  const label  = document.getElementById('net-label');
+  badge.className = 'badge ' + (online ? 'badge-online' : 'badge-offline');
+  badge.querySelector('i').className = 'ti ti-' + (online ? 'wifi' : 'wifi-off');
+  label.textContent = online ? 'En línea' : 'Sin conexión';
+}
+
+// ── Tabs ───────────────────────────────────────────────────────
+function switchTab(tab, el) {
+  ['form', 'list', 'config'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = 'none';
+  });
+  document.getElementById('tab-' + tab).style.display = 'block';
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  if (tab === 'list') renderRecords();
+}
+
+// ── GPS ────────────────────────────────────────────────────────
+function captureGPS() {
+  const btn = document.getElementById('gps-btn');
+  const txt = document.getElementById('gps-text');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader-2" style="animation:spin 1s linear infinite"></i> Buscando...';
+
+  if (!navigator.geolocation) {
+    toast('GPS no disponible en este dispositivo');
+    resetGPSBtn();
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const acc = Math.round(pos.coords.accuracy);
+      document.getElementById('gps-lat').value = lat;
+      document.getElementById('gps-lng').value = lng;
+      document.getElementById('gps-acc').value = acc;
+      txt.textContent = lat + '°, ' + lng + '° (±' + acc + ' m)';
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-refresh"></i> Recapturar';
+      toast('Ubicación capturada ✓');
+    },
+    err => {
+      txt.textContent = 'No se pudo obtener la ubicación';
+      resetGPSBtn();
+      const msgs = { 1: 'Permiso denegado', 2: 'Posición no disponible', 3: 'Tiempo de espera agotado' };
+      toast(msgs[err.code] || 'Error de GPS');
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+function resetGPSBtn() {
+  const btn = document.getElementById('gps-btn');
+  btn.disabled = false;
+  btn.innerHTML = '<i class="ti ti-current-location"></i> Capturar';
+}
+
+// ── Guardar registro ───────────────────────────────────────────
+function saveRecord() {
+  const required = [
+    ['nombres',      'Nombres'],
+    ['apellidos',    'Apellidos'],
+    ['fechaNac',     'Fecha de nacimiento'],
+    ['sexo',         'Sexo'],
+    ['peso',         'Peso'],
+    ['diagnostico',  'Diagnóstico'],
+    ['tratamiento',  'Tratamiento'],
+    ['unidad',       'Unidad médica'],
+    ['fechaConsulta','Fecha de consulta'],
+  ];
+
+  for (const [id, label] of required) {
+    if (!document.getElementById(id).value.trim()) {
+      toast('Campo requerido: ' + label);
+      document.getElementById(id).focus();
+      return;
+    }
+  }
+
+  const r = {
+    id:            Date.now(),
+    synced:        false,
+    createdAt:     new Date().toISOString(),
+    Nombres:       document.getElementById('nombres').value.trim(),
+    Apellidos:     document.getElementById('apellidos').value.trim(),
+    FechaNacimiento: document.getElementById('fechaNac').value,
+    Sexo:          document.getElementById('sexo').value,
+    Peso_kg:       parseFloat(document.getElementById('peso').value),
+    Diagnostico:   document.getElementById('diagnostico').value.trim(),
+    Tratamiento:   document.getElementById('tratamiento').value.trim(),
+    UnidadMedica:  document.getElementById('unidad').value.trim(),
+    FechaConsulta: document.getElementById('fechaConsulta').value,
+    FechaProximaConsulta: document.getElementById('fechaProxima').value,
+    GPS_Lat:       document.getElementById('gps-lat').value,
+    GPS_Lng:       document.getElementById('gps-lng').value,
+    GPS_Precision_m: document.getElementById('gps-acc').value,
+  };
+
+  records.push(r);
+  localStorage.setItem('medRecords', JSON.stringify(records));
+  updateCounts();
+  clearForm();
+  toast('Registro guardado offline ✓');
+}
+
+// ── Limpiar formulario ─────────────────────────────────────────
+function clearForm() {
+  ['nombres','apellidos','peso','diagnostico','tratamiento','unidad','fechaProxima'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('fechaNac').value = '';
+  document.getElementById('sexo').value = '';
+  document.getElementById('gps-lat').value = '';
+  document.getElementById('gps-lng').value = '';
+  document.getElementById('gps-acc').value = '';
+  document.getElementById('gps-text').textContent = 'Sin ubicación capturada';
+  resetGPSBtn();
+  setTodayDates();
+}
+
+// ── Contadores ─────────────────────────────────────────────────
+function updateCounts() {
+  document.getElementById('rec-count').textContent     = records.length;
+  document.getElementById('pending-count').textContent = records.filter(r => !r.synced).length;
+}
+
+// ── Renderizar lista ───────────────────────────────────────────
+function renderRecords() {
+  const c   = document.getElementById('records-container');
+  const sum = document.getElementById('list-summary');
+  const n   = records.length;
+  sum.textContent = n + ' registro' + (n === 1 ? '' : 's') + ' guardados';
+
+  if (!n) {
+    c.innerHTML = '<div class="empty"><i class="ti ti-inbox"></i>No hay registros aún.<br>Ve a "Nuevo" para capturar el primero.</div>';
+    return;
+  }
+
+  c.innerHTML = [...records].reverse().map(r => {
+    const ini = ((r.Nombres || '')[0] || '') + ((r.Apellidos || '')[0] || '');
+    const gpsTag = r.GPS_Lat
+      ? `<span class="tag"><i class="ti ti-map-pin"></i> GPS ✓</span>`
+      : '';
+    const proxTag = r.FechaProximaConsulta
+      ? `<span class="tag"><i class="ti ti-calendar-event"></i> Próx. ${r.FechaProximaConsulta}</span>`
+      : '';
+
+    return `<div class="record">
+      <div class="record-header">
+        <div class="avatar">${ini.toUpperCase()}</div>
+        <div style="flex:1;min-width:0">
+          <div class="record-name">${r.Nombres} ${r.Apellidos}</div>
+          <div class="record-meta">${r.UnidadMedica} · ${r.FechaConsulta}</div>
+        </div>
+        <span class="status-pill ${r.synced ? 'pill-synced' : 'pill-pending'}">${r.synced ? 'Sincronizado' : 'Pendiente'}</span>
+      </div>
+      <div class="record-tags">
+        <span class="tag"><i class="ti ti-heart-rate-monitor"></i> ${r.Diagnostico}</span>
+        <span class="tag"><i class="ti ti-weight"></i> ${r.Peso_kg} kg</span>
+        <span class="tag">${r.Sexo}</span>
+        ${gpsTag}
+        ${proxTag}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Sincronización ─────────────────────────────────────────────
+async function syncAll() {
+  const url = config.sheetUrl;
+  if (!url) {
+    toast('Configura la URL de Google Sheets primero');
+    switchTab('config', document.querySelectorAll('.tab')[2]);
+    return;
+  }
+
+  const pending = records.filter(r => !r.synced);
+  if (!pending.length) { toast('No hay registros pendientes'); return; }
+  if (!navigator.onLine) { toast('Sin conexión a internet'); return; }
+
+  openModal('Sincronizando...', `Enviando ${pending.length} registro(s) a Google Sheets...`);
+
+  let ok = 0, fail = 0;
+
+  for (const r of pending) {
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(r)
+      });
+      r.synced = true;
+      ok++;
+    } catch (e) {
+      fail++;
+    }
+  }
+
+  localStorage.setItem('medRecords', JSON.stringify(records));
+  updateCounts();
+  renderRecords();
+
+  document.getElementById('modal-title').textContent = ok > 0 ? '¡Listo!' : 'Resultado';
+  document.getElementById('modal-msg').textContent =
+    `${ok} registro(s) enviados correctamente.` +
+    (fail ? ` ${fail} fallaron — intenta de nuevo.` : ' Revisa tu Google Sheet para confirmar.');
+}
+
+function openModal(title, msg) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-msg').textContent   = msg;
+  document.getElementById('modal-sync').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-sync').classList.remove('open');
+}
+
+// ── Configuración ──────────────────────────────────────────────
+function saveConfig() {
+  const url = document.getElementById('sheet-url').value.trim();
+  if (!url) { toast('Ingresa una URL válida'); return; }
+  config.sheetUrl = url;
+  localStorage.setItem('medConfig', JSON.stringify(config));
+  toast('Configuración guardada ✓');
+}
+
+// ── Exportar CSV ───────────────────────────────────────────────
+function exportCSV() {
+  if (!records.length) { toast('No hay registros para exportar'); return; }
+
+  const headers = ['Nombres','Apellidos','FechaNacimiento','Sexo','Peso_kg',
+    'Diagnostico','Tratamiento','UnidadMedica','FechaConsulta',
+    'FechaProximaConsulta','GPS_Lat','GPS_Lng','GPS_Precision_m',
+    'Sincronizado','FechaRegistro'];
+
+  const rows = records.map(r => headers.map(h => {
+    let v = r[h] !== undefined ? r[h] : (h === 'Sincronizado' ? r.synced : (h === 'FechaRegistro' ? r.createdAt : ''));
+    if (typeof v === 'boolean') v = v ? 'Sí' : 'No';
+    return '"' + String(v || '').replace(/"/g, '""') + '"';
+  }).join(','));
+
+  const csv = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = 'registros_medicos_' + new Date().toISOString().split('T')[0] + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV descargado ✓');
+}
+
+// ── Borrar todo ────────────────────────────────────────────────
+function clearAll() {
+  if (!records.length) { toast('No hay registros'); return; }
+  if (confirm('¿Eliminar todos los registros locales?\n\nEsta acción no puede deshacerse.\nLos datos ya sincronizados en Google Sheets no se verán afectados.')) {
+    records = [];
+    localStorage.setItem('medRecords', JSON.stringify(records));
+    updateCounts();
+    renderRecords();
+    toast('Registros eliminados');
+  }
+}
+
+// ── Instalar PWA ───────────────────────────────────────────────
+async function installApp() {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  const { outcome } = await deferredInstall.userChoice;
+  if (outcome === 'accepted') {
+    document.getElementById('install-banner').classList.remove('show');
+    deferredInstall = null;
+  }
+}
+
+// ── Toast ──────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── CSS extra ──────────────────────────────────────────────────
+const style = document.createElement('style');
+style.textContent = '@keyframes spin{to{transform:rotate(360deg)}}';
+document.head.appendChild(style);
+
+// ── Arranque ───────────────────────────────────────────────────
+init();
+</script>
+
+<!-- Service Worker para offline -->
+<script>
+if ('serviceWorker' in navigator) {
+  const swCode = `
+const CACHE = 'medica-v1';
+const ASSETS = [self.location.href];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+});
+self.addEventListener('fetch', e => {
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request).catch(() => caches.match(e.request)))
+  );
+});
+`;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+</script>
+
+</body>
+</html>
